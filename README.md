@@ -30,6 +30,22 @@ mvn spring-boot:run
 
 The application refuses to start in AI mode if the key is absent. `AI_ENABLED=false` keeps the local deterministic demo available without a key. OpenAI API access may incur charges; the ChatGPT subscription does not include API usage.
 
+## Optional free-tier model provider
+
+The backend also accepts an OpenAI-compatible endpoint through `OPENAI_BASE_URL`. To try Groq, create a private key at [Groq Console](https://console.groq.com/keys) and choose a currently available model that supports tool calling from its model catalog.
+
+```bash
+export OPENAI_BASE_URL=https://api.groq.com/openai
+export OPENAI_API_KEY="your-private-groq-key"
+export OPENAI_MODEL="your-supported-tool-calling-model-id"
+export AI_ENABLED=true
+mvn spring-boot:run
+```
+
+Spring AI appends `/v1/chat/completions` to the base URL, so do not include `/v1` in this setting. On Render, add `OPENAI_BASE_URL` in Environment and replace the existing model and secret values with the matching Groq settings. Redeploy and run the same public verification workflow described below. Do not mix credentials between providers.
+
+Free-tier availability and quotas are provider-dependent. The compatible endpoint configuration has passed the existing offline CI, but actual Groq tool calling has not yet been verified. Do not advertise this as a working hosted AI integration until the live verification succeeds.
+
 ## Deploy a real AI demo on Render
 
 The repository includes a [Render Blueprint](render.yaml) configured for the Java Docker backend with `AI_ENABLED=true`. It prompts for the private `OPENAI_API_KEY` during **initial Blueprint creation**. Do not paste that key into GitHub, ChatGPT, the browser UI or a public issue.
