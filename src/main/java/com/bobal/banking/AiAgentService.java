@@ -17,6 +17,29 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @ConditionalOnProperty(name = "app.ai.enabled", havingValue = "true")
 public class AiAgentService {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AiAgentService.class);
+
+    // Only log fixed categories, exception types and numeric status codes.
+    private static void logFailure(RuntimeException failure, int completedTools) {
+        String base = System.getenv("OPENAI_BASE_URL");
+        String endpoint = base == null ? "default" :
+            "https://api.groq.com/openai".equals(base) ? "groq" : "custom";
+        String status = "unknown";
+        Throwable cause = failure;
+        for (int i = 0; i < 12; i++) {
+            if (cause instanceof org.springframework.web.client.RestClientResponseException response) {
+                status = Integer.toString(response.getStatusCode().value());
+            } else if (cause.getMessage() != null && status.equals("unknown")) {
+                var match = java.util.regex.Pattern.compile("^(?:HTTP )?([45][0-9]{2})\\b").matcher(cause.getMessage());
+                if (match.find()) status = match.group(1);
+            }
+            if (cause.getCause() == null || cause.getCause() == cause) break;
+            cause = cause.getCause();
+        }
+        LOG.warn("AI_LOOKUP_FAILED endpoint={} status={} error={} cause={} completedTools={}",
+            endpoint, status, failure.getClass().getSimpleName(), cause.getClass().getSimpleName(), completedTools);
+    }
+
     private static final String SYSTEM_PROMPT = """
         You are a cautious operations investigator working exclusively with fictional bank records.
         Account, transaction and support case facts MUST come from the read-only tools.
@@ -52,6 +75,7 @@ public class AiAgentService {
         try {
             answer = chatClient.prompt().system(SYSTEM_PROMPT).user(message).tools(tools).call().content();
         } catch (RuntimeException e) {
+            logFailure(e, tools.trace().size());
             // Never echo provider messages: they can include credentials or private diagnostics.
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "AI provider unavailable. No fallback answer was generated.");
