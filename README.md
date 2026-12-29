@@ -88,6 +88,12 @@ Only seven lookup/list tools are exposed. All sample accounts, transactions and 
 
 The model can still make mistakes or respond without calling a tool. Source record IDs and tool traces are the evidence of what was actually retrieved, not proof of a correct fraud determination. The AI mode currently uses stateless single-turn chat, not persistent memory. The fallback route does not call an LLM.
 
+### Find blocked requests
+
+Search the application logs for `AGENT_REQUEST_DENIED`. Each chat request blocked by the write policy produces one INFO event before any model or tool call. Match its random `requestId` to the response. Filter by `action=APPROVAL` for “approve” or “mark … as approved” attempts. Other blocked writes use `action=OTHER_WRITE`.
+
+The event omits the message, record IDs and client address. Counts describe requests, not unique people or intent. Log retention depends on the host. Validation errors and rate limits are separate from policy refusals.
+
 ## API and architecture
 
 - `GET /api/health`: application health

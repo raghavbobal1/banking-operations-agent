@@ -26,6 +26,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/agent")
 public class AgentController {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AgentController.class);
+    // Reporting only. WritePolicy remains the sole pre-model guard.
+    private static final Pattern APPROVAL = Pattern.compile(
+        "\\bAPPROVE\\b|\\bMARK\\s+(?:\\S+\\s+){0,3}AS\\s+APPROVED\\b");
     private static final Pattern ACCOUNT = Pattern.compile("\\bACC-\\d{4}\\b");
     private static final Pattern TRANSACTION = Pattern.compile("\\bTX-\\d{4}\\b");
     private static final Pattern CASE = Pattern.compile("\\bCASE-\\d{3}\\b");
@@ -71,7 +75,11 @@ public class AgentController {
         rateLimit(http.getRemoteAddr());
         String input = request.message().trim().toUpperCase(Locale.ROOT);
         if (WritePolicy.isWriteRequest(input)) {
-            return new ChatResponse(UUID.randomUUID().toString(), "policy-denied",
+            String requestId = UUID.randomUUID().toString();
+            String action = APPROVAL.matcher(input).find() ? "APPROVAL" : "OTHER_WRITE";
+            LOG.info("AGENT_REQUEST_DENIED requestId={} reason=WRITE_REQUEST action={} modelCalled=false toolCount=0",
+                requestId, action);
+            return new ChatResponse(requestId, "policy-denied",
                 "Denied. This agent has read-only permissions. It cannot create cases, move money or change records.",
                 List.of(), PERMISSIONS, true);
         }
