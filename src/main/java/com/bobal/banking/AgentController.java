@@ -83,7 +83,12 @@ public class AgentController {
                 "Denied. This agent has read-only permissions. It cannot create cases, move money or change records.",
                 List.of(), PERMISSIONS, true);
         }
-        AiAgentService ai = aiService.getIfAvailable();
+        // Unknown and inaccessible IDs take the same local lookup path.
+        // The tools also enforce scope independently for model-selected IDs.
+        boolean visible = List.of(ACCOUNT, TRANSACTION, CASE).stream()
+            .flatMap(pattern -> pattern.matcher(input).results())
+            .allMatch(match -> data.visible(match.group()));
+        AiAgentService ai = visible ? aiService.getIfAvailable() : null;
         if (ai != null) return ai.investigate(request.message());
         List<Trace> trace = new ArrayList<>();
         String answer;
