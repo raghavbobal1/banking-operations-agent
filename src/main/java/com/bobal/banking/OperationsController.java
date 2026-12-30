@@ -56,6 +56,13 @@ public class OperationsController {
  @GetMapping("/transactions") public Collection<Transaction> transactions(){return transactions.values();}
  @GetMapping("/transactions/{id}") public Transaction transaction(@PathVariable String id){Transaction t=transactions.get(id);if(t==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found");return t;}
  @GetMapping("/cases") public Collection<SupportCase> cases(){return cases.values();}
+ @GetMapping("/cases/{id}")
+ public SupportCase supportCase(@PathVariable String id) {
+  var result = cases.get(id);
+  if (result == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Case not found");
+  return result;
+ }
+
  public record Account(String id,String type,BigDecimal balance,String currency){}
  public record Transaction(String id,String accountId,BigDecimal amount,String merchant,String status){}
  public record SupportCase(String id,String transactionId,String status){}

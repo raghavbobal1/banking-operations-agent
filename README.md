@@ -84,7 +84,11 @@ Use `GET /api/agent/status` to confirm whether the **actual running backend** is
 
 ## Safeguards and limitations
 
-Only seven lookup/list tools are exposed. All sample accounts, transactions and cases are fabricated. There is no write endpoint and no real bank integration. The server validates tool IDs, rejects write-like user requests, including payment, wire, withdrawal, reversal and common indirect instructions to move money or close cases, before the model call and caps tool executions at 8 per request. There is a per-IP 40-request/minute in-memory API limit and an additional process-wide AI quota of 6/minute and 100/day. Responses do not include the API key or provider error details. These are lightweight demo controls, not production security measures or per-account authorization.
+Only seven lookup/list tools are exposed. All sample accounts, transactions and cases are fabricated. There is no write endpoint and no real bank integration. The server validates tool IDs, rejects write-like user requests, including payment, wire, withdrawal, reversal and common indirect instructions to move money or close cases, before the model call and caps tool executions at 8 per request. There is a per-IP 40-request/minute in-memory API limit and an additional process-wide AI quota of 6/minute and 100/day. Responses do not include the API key or provider error details. The server assigns every visitor the same fictional personal profile. The account owner determines which transactions and linked cases are visible to REST endpoints, deterministic chat and Spring AI tools. A separate business profile is exercised in tests. This demo has no user authentication. A real application would need a verified identity and per-request entitlements.
+
+### Try a read-only handoff
+
+Select **Try approval handoff** or enter **Approve TX-2002**. The server refuses the write before model execution. It matches a single explicit transaction or case against open cases in the scoped data and returns an optional case ID. Open **CASE-001** to fetch it again with the same access check. The dialog provides guidance only. It cannot assign, escalate or approve anything. Ambiguous or unavailable targets receive general guidance.
 
 The model can still make mistakes or respond without calling a tool. Source record IDs and tool traces are the evidence of what was actually retrieved, not proof of a correct fraud determination. The AI mode currently uses stateless single-turn chat, not persistent memory. The fallback route does not call an LLM.
 

@@ -50,4 +50,30 @@ class RecordScopeTest {
             .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.not(
                 org.hamcrest.Matchers.containsString("Invoice Payment"))));
     }
+
+    @Test void onlyAnUnambiguousVisibleApprovalGetsACase() throws Exception {
+        for (String request : new String[]{"Approve TX-2002", "Mark CASE-001 as approved"}) {
+            mvc.perform(post("/api/agent/chat").contentType("application/json")
+                .content("{\"message\":\"" + request + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("policy-denied"))
+                .andExpect(jsonPath("$.trace.length()").value(0))
+                .andExpect(jsonPath("$.reviewCaseId").value("CASE-001"));
+        }
+        for (String request : new String[]{"Approve TX-2005", "Approve CASE-002", "Approve TX-2001",
+                "Approve TX-2002 and TX-2005", "Approve it", "Cancel CASE-001"}) {
+            mvc.perform(post("/api/agent/chat").contentType("application/json")
+                .content("{\"message\":\"" + request + "\"}"))
+                .andExpect(jsonPath("$.mode").value("policy-denied"))
+                .andExpect(jsonPath("$.reviewCaseId").doesNotExist());
+        }
+    }
+
+    @Test void openingACaseRechecksScopeAndCannotApprove() throws Exception {
+        mvc.perform(get("/api/cases/CASE-001")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.transactionId").value("TX-2002"));
+        mvc.perform(get("/api/cases/CASE-002")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cases/CASE-999")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/cases/CASE-001")).andExpect(status().isMethodNotAllowed());
+    }
 }

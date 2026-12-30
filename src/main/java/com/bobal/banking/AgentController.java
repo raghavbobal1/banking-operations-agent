@@ -42,7 +42,13 @@ public class AgentController {
     public record ChatRequest(@NotBlank @Size(max = 240) String message) {}
     public record Trace(String tool, String input, String outcome, String permission) {}
     public record ChatResponse(String requestId, String mode, String answer,
-                               List<Trace> trace, List<String> permissions, boolean syntheticData) {}
+                               List<Trace> trace, List<String> permissions, boolean syntheticData,
+                               String reviewCaseId) {
+        public ChatResponse(String requestId, String mode, String answer, List<Trace> trace,
+                            List<String> permissions, boolean syntheticData) {
+            this(requestId, mode, answer, trace, permissions, syntheticData, null);
+        }
+    }
     public record Tool(String name, String permission, String description) {}
 
     public AgentController(OperationsController data, ObjectProvider<AiAgentService> aiService) {
@@ -70,6 +76,18 @@ public class AgentController {
             new Tool("case.list", "read:cases", "List synthetic cases"));
     }
 
+    // Resolve only one explicit case or transaction in the current customer's view.
+    // Never infer a target from previous chat messages or a model response.
+    private String openCaseFor(String input) {
+        var ids = List.of(TRANSACTION, CASE).stream()
+            .flatMap(p -> p.matcher(input).results()).map(m -> m.group()).distinct().toList();
+        if (ids.size() != 1 || ACCOUNT.matcher(input).find()) return null;
+        var matches = data.cases().stream().filter(c -> "OPEN".equals(c.status()))
+            .filter(c -> c.id().equals(ids.getFirst()) || c.transactionId().equals(ids.getFirst()))
+            .limit(2).toList();
+        return matches.size() == 1 ? matches.getFirst().id() : null;
+    }
+
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request, HttpServletRequest http) {
         rateLimit(http.getRemoteAddr());
@@ -79,6 +97,15 @@ public class AgentController {
             String action = APPROVAL.matcher(input).find() ? "APPROVAL" : "OTHER_WRITE";
             LOG.info("AGENT_REQUEST_DENIED requestId={} reason=WRITE_REQUEST action={} modelCalled=false toolCount=0",
                 requestId, action);
+            if ("APPROVAL".equals(action)) {
+                String target = openCaseFor(input);
+                String next = target == null
+                    ? "Ask an authorized reviewer to check the transaction in the case queue."
+                    : "Open the linked support case for human review. No action was taken.";
+                return new ChatResponse(requestId, "policy-denied",
+                    "Denied. This agent cannot approve transactions. " + next,
+                    List.of(), PERMISSIONS, true, target);
+            }
             return new ChatResponse(requestId, "policy-denied",
                 "Denied. This agent has read-only permissions. It cannot create cases, move money or change records.",
                 List.of(), PERMISSIONS, true);
